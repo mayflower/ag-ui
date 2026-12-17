@@ -385,8 +385,13 @@ def reconcile_subagents(active_run, ns, lc_agent_name, subgraphs) -> list:
     end never arrived (e.g. the graph paused at an interrupt inside one), and
     ``error_open_subagents`` is the failure-path equivalent."""
     known = active_run.setdefault("subagent_segments", set())
-    _record_subagent_boundaries(ns, known, active_run.get("non_subagent_segments"))
+    excluded = active_run.get("non_subagent_segments")
+    _record_subagent_boundaries(ns, known, excluded)
     ctx = derive_subagent_context(ns, lc_agent_name, subgraphs, known)
+    # The leading-segment fallback ignores the exclusion: a root tool whose body
+    # runs a LangGraph @task (tools:X|<task>:Y) would otherwise become a subagent.
+    if ctx and excluded and ctx.subagent_run_id in excluded:
+        ctx = None
     new_id = ctx.subagent_run_id if ctx else None
 
     # SUBAGENT_FINISHED / SUBAGENT_ERROR are terminal for the id they name, so a

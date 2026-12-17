@@ -1025,6 +1025,30 @@ class TestOrdinaryToolIsNotASubagentBoundary(unittest.TestCase):
         self.assertEqual(events[0].subagent_run_id, "tools:inner")
         self.assertEqual(events[0].parent_subagent_run_id, "tools:outer")
 
+    def test_a_root_tool_running_a_langgraph_task_is_not_a_subagent(self):
+        """A root-level tool whose body runs a functional-API ``@task``
+        produces ``tools:X|<task>:Y`` with the agent's ``lc_agent_name``. With
+        its segment excluded no boundary is known, and the leading-segment
+        fallback used to report it as a subagent anyway: one empty
+        SUBAGENT_STARTED per call."""
+        from ag_ui_langgraph.agent import reconcile_subagents
+
+        agent = _make_agent()
+        agent._capture_task_tool_dispatch({
+            "event": LangGraphEventTypes.OnChainStart,
+            "name": "tools",
+            "metadata": {
+                "langgraph_node": "tools",
+                "langgraph_checkpoint_ns": "tools:mcp-call",
+            },
+            "data": {"input": {"type": "tool_call", "name": "retrieval_search", "id": "c1"}},
+        })
+        events = reconcile_subagents(
+            agent.active_run, "tools:mcp-call|_call_round:r1", "agent", set()
+        )
+        self.assertEqual([e.type for e in events], [])
+        self.assertIsNone(agent.active_run["current_subagent_run_id"])
+
 
 class TestInputSeedingProtectsHistoryIds(unittest.TestCase):
     """The registry must know the ids the client already displays.
